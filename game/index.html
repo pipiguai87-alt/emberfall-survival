@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#15271f">
+<title>Emberfall Survival</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #17241f;
+    --panel: #17261fed;
+    --paper: #f8efd9;
+    --quiet: #c3cbb6;
+    --gold: #f3ca7c;
+    --line: #e9e4c036;
+    font: 14px/1.4 system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ink); color: var(--paper); overflow: hidden; }
+  button { color: inherit; font: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  button[aria-pressed="true"] { border-color: var(--gold); }
+  [hidden] { display: none !important; }
+  #world { display: block; width: 100%; height: 100dvh; touch-action: none; cursor: crosshair; }
+  #hud, .overlay { position: fixed; inset: 0; }
+  #hud { pointer-events: none; --gutter: 24px; }
+  .panel {
+    border: 1px solid var(--line);
+    background: var(--panel);
+    border-radius: 5px;
+    box-shadow: 0 4px 18px #0b170a33;
+  }
+  .kicker {
+    font-size: 10px; font-weight: 750; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--gold);
+  }
+  .quiet { color: var(--quiet); }
+  .status { position: absolute; top: var(--gutter); left: var(--gutter); width: 204px; padding: 12px 13px; }
+  .wordmark { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; color: var(--gold); }
+  .wordmark strong { font: bold 18px/1 Georgia, serif; color: var(--paper); }
+  .wordmark canvas { width: 16px; height: 20px; }
+  .meterLabel { display: flex; justify-content: space-between; font-size: 11px; margin: 6px 0 3px; }
+  .meterLabel b { font-variant-numeric: tabular-nums; font-weight: 650; }
+  .meter { height: 5px; background: #050d0b99; border-radius: 1px; overflow: hidden; }
+  .meter div { height: 100%; width: 100%; transform-origin: left; transition: transform .14s linear; }
+  #healthFill { background: #e9816d; }
+  #hungerFill { background: #b3d27b; }
+  #fuelFill { background: #f5b768; }
+  .clock {
+    position: absolute; top: var(--gutter); left: 50%; transform: translateX(-50%);
+    width: 226px; display: grid; grid-template-columns: 90px 1fr; align-items: center;
+    padding: 7px 12px 7px 7px; gap: 11px;
+  }
+  .clock canvas { width: 90px; height: 42px; border-radius: 2px; }
+  #clockText { font: bold 20px/1.1 Georgia, serif; font-variant-numeric: tabular-nums; }
+  #phase { color: var(--quiet); font-size: 10px; margin-top: 1px; }
+  .beaconHUD { position: absolute; top: var(--gutter); right: var(--gutter); width: 195px; padding: 11px 13px; }
+  .beaconHUD header { display: flex; justify-content: space-between; align-items: center; }
+  #signalState { color: #fdd791; font-size: 11px; font-weight: 700; }
+  #signalState.out { color: #ffab94; }
+  #beaconGoal { margin-top: 7px; font-size: 11px; color: var(--quiet); }
+  .utilities { position: absolute; display: flex; gap: 5px; top: calc(var(--gutter) + 87px); right: var(--gutter); }
+  .utility { pointer-events: auto; width: 32px; height: 30px; display: grid; place-items: center; color: var(--paper); }
+  .utility:hover { background: #344637; }
+  .utility canvas { width: 16px; height: 16px; }
+  .warning {
+    position: absolute; top: calc(var(--gutter) + 68px); left: 50%; transform: translateX(-50%);
+    white-space: nowrap; padding: 5px 9px; font-size: 10px; font-weight: 750; letter-spacing: .08em;
+    background: #321f25ed; color: #ffb49c; border: 1px solid #d87d6e75; border-radius: 3px;
+  }
+  .banner {
+    position: absolute; top: 29%; left: 50%; width: min(94%, 560px); transform: translateX(-50%);
+    text-align: center; text-shadow: 0 2px 5px #0a130b, 0 0 20px #0a130b;
+  }
+  #bannerTitle { font: bold 37px/1.05 Georgia, serif; margin: 4px 0; }
+  #bannerDetail { font-size: 13px; font-weight: 600; }
+  .pack { position: absolute; left: var(--gutter); bottom: var(--gutter); width: 330px; padding: 9px 10px; }
+  .panelTitle { display: flex; justify-content: space-between; align-items: center; margin: 0 0 6px; }
+  .panelTitle .quiet { font-size: 10px; }
+  .slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .slot {
+    border: 1px solid #e9e4c026; border-radius: 3px; background: #070d0a54; color: var(--paper);
+    position: relative; min-width: 0; padding: 4px 1px 3px; text-align: center;
+  }
+  button.slot { pointer-events: auto; }
+  button.slot:hover { border-color: var(--gold); background: #354638; }
+  .slot canvas { width: 30px; height: 26px; display: block; margin: 0 auto; }
+  .slot small { display: block; font-size: 9px; color: var(--quiet); }
+  .slot b { display: block; font-size: 12px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .build { position: absolute; bottom: var(--gutter); right: var(--gutter); width: 214px; padding: 8px; pointer-events: auto; }
+  .buildToggle {
+    display: flex; width: 100%; align-items: center; gap: 8px; padding: 3px 5px; text-align: left;
+    background: transparent; border: 1px solid transparent; border-radius: 3px;
+  }
+  .buildToggle:hover { background: #e4edc318; }
+  .buildToggle canvas { width: 21px; height: 21px; }
+  .buildToggle strong { flex: 1; font-size: 12px; }
+  .recipes { display: grid; gap: 4px; margin-top: 6px; }
+  .recipe {
+    display: flex; align-items: center; gap: 7px; text-align: left; padding: 3px 5px;
+    border: 1px solid #e9e4c042; background: #101914; border-radius: 3px;
+  }
+  .recipe:hover { background: #324235; }
+  .recipe canvas { width: 25px; height: 25px; }
+  .recipe span { flex: 1; }
+  .recipe b, .recipe small { display: block; font-size: 11px; }
+  .recipe small { color: var(--quiet); font-size: 10px; }
+  .recipe.short small { color: #ffaf92; }
+  kbd {
+    font: 700 10px/1.25 system-ui, sans-serif; display: inline-block;
+    padding: 1px 4px; min-width: 16px; text-align: center;
+    color: var(--gold); background: #090e0b9e; border: 1px solid #dec99162; border-radius: 3px;
+  }
+  .help {
+    position: absolute; left: 50%; bottom: calc(var(--gutter) + 54px); transform: translateX(-50%);
+    text-align: center; width: max-content; max-width: 36%; font-size: 11px;
+  }
+  #context, #toast { border-radius: 3px; padding: 5px 9px; }
+  #context { background: #15251de8; border: 1px solid #e9e4c05a; }
+  #toast { margin-bottom: 5px; background: #1f3428; border: 1px solid #a4c49e77; color: #f9ebbf; }
+  #toast.bad { background: #442822; border-color: #ef9b7d80; }
+  .overlay {
+    display: grid; align-items: center; justify-items: center; overflow: auto; padding: 22px;
+    background: #091710aa; text-align: center;
+  }
+  .overlay.start {
+    background: linear-gradient(90deg, #0b191a 0%, #122020f2 26%, #13231e7a 55%, #0c191425 100%);
+    justify-items: start; text-align: left; padding: 28px max(5%, 22px);
+  }
+  .cover { max-width: 478px; }
+  .coverTop {
+    display: flex; align-items: center; gap: 8px; margin: 0 0 19px;
+    color: var(--gold); font-size: 10px; font-weight: 750; letter-spacing: .17em;
+  }
+  .coverTop::before { content: ""; width: 28px; height: 1px; background: var(--gold); }
+  h1, h2, p { margin: 0; }
+  h1 { font: bold 95px/.88 Georgia, serif; text-shadow: 0 3px 20px #151c1670; }
+  h1 span {
+    display: block; color: var(--gold); font: 700 25px/1.3 system-ui, sans-serif;
+    letter-spacing: .22em; margin: 14px 0 20px;
+  }
+  .story { max-width: 324px; color: #eef0da; font-size: 14px; line-height: 1.55; }
+  .legend {
+    display: grid; grid-template-columns: max-content 1fr; gap: 7px 16px;
+    max-width: 350px; padding: 12px 0; margin: 16px 0;
+    border-block: 1px solid #e9e4c046; font-size: 11px; align-items: baseline;
+  }
+  .legend dt, .legend dd { margin: 0; }
+  .legend dd { color: #e4e9d6; }
+  .primary, .secondary {
+    padding: 8px 14px; border-radius: 3px; font-size: 12px; font-weight: 750; min-height: 37px;
+  }
+  .primary { background: #f3ca7c; color: #26291b; border: 1px solid #f3ca7c; }
+  .primary:hover { background: #ffe1a4; }
+  .primary kbd { margin-left: 7px; background: #29261717; color: #26291b; border-color: #29261757; }
+  .secondary { background: #17261f; border: 1px solid #f3ca7c80; }
+  .secondary:hover { background: #2c4235; }
+  .dialog { width: min(430px, 100%); padding: 25px 22px; }
+  .dialog h2 { font: bold 39px/1.06 Georgia, serif; margin: 7px 0 9px; }
+  .dialog p { color: var(--quiet); }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 17px; }
+  .stats {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 17px 0 0; padding-block: 10px; border-block: 1px solid var(--line);
+  }
+  .stats div + div { border-left: 1px solid var(--line); }
+  .stats b { display: block; color: var(--gold); font: bold 25px Georgia, serif; }
+  .stats span { display: block; font-size: 10px; color: var(--quiet); margin-top: 3px; }
+  @media (max-width: 1024px) {
+    .help { bottom: calc(var(--gutter) + 113px); max-width: 70%; }
+  }
+  @media (max-width: 680px) {
+    #hud { --gutter: 8px; }
+    .status, .beaconHUD { width: min(42%, 185px); padding: 7px; }
+    .clock { top: 105px; width: 166px; grid-template-columns: 57px 1fr; gap: 6px; padding: 4px; }
+    .clock canvas { width: 57px; height: 32px; }
+    #clockText { font-size: 16px; }
+    .warning { top: 151px; }
+    .wordmark { margin-bottom: 3px; }
+    .wordmark strong { font-size: 15px; }
+    .utilities { top: 71px; }
+    .pack { width: min(63%, 330px); padding: 6px; }
+    .build { width: min(32%, 180px); padding: 4px; }
+    .buildToggle canvas, .recipe canvas { display: none; }
+    .buildToggle { gap: 3px; }
+    .buildToggle strong { font-size: 10px; }
+    .recipe { padding: 2px; gap: 2px; }
+    .recipe small { font-size: 8px; }
+    .help { bottom: 134px; max-width: 86%; }
+    h1 { font-size: 62px; }
+    h1 span { font-size: 19px; }
+    .overlay.start { background: linear-gradient(90deg, #0a1714ed, #11221bb0 75%, #12202070); }
+  }
+  @media (max-height: 520px) {
+    .overlay.start { align-items: start; }
+    h1 { font-size: 54px; }
+    h1 span { margin: 6px 0 8px; }
+    .coverTop { margin-bottom: 9px; }
+    .legend { margin: 8px 0; padding: 7px 0; gap: 4px 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .meter div { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="world" aria-label="Emberfall Valley game world"></canvas>
+<div id="hud" hidden>
+  <section class="panel status" aria-label="Survivor status">
+    <div class="wordmark"><canvas data-icon="fire" width="48" height="48" aria-hidden="true"></canvas><strong>Emberfall</strong></div>
+    <div class="meterLabel"><span>Health</span><b id="healthText">100</b></div>
+    <div class="meter"><div id="healthFill"></div></div>
+    <div class="meterLabel"><span>Hunger</span><b id="hungerText">100</b></div>
+    <div class="meter"><div id="hungerFill"></div></div>
+  </section>
+  <section class="panel clock" aria-label="Day and time">
+    <canvas id="sky" width="180" height="84" aria-hidden="true"></canvas>
+    <div><div id="dayText" class="kicker">DAY 01 / 03</div><div id="clockText">06:00</div><div id="phase">Dawn</div></div>
+  </section>
+  <section class="panel beaconHUD" aria-label="Beacon status">
+    <header><span class="kicker">Rescue beacon</span><span id="signalState">LIT</span></header>
+    <div class="meterLabel"><span>Fuel remaining</span><b id="fuelText">0:48</b></div>
+    <div class="meter"><div id="fuelFill"></div></div>
+    <div id="beaconGoal">Keep lit at the fourth dawn</div>
+  </section>
+  <div class="utilities">
+    <button class="utility panel" id="soundButton" type="button" title="Toggle mute (M)" aria-label="Toggle mute" aria-pressed="false"><canvas data-icon="sound" width="48" height="48" aria-hidden="true"></canvas></button>
+    <button class="utility panel" id="pauseButton" type="button" title="Pause (P / Esc)" aria-label="Pause"><canvas data-icon="pause" width="48" height="48" aria-hidden="true"></canvas></button>
+  </div>
+  <div class="warning" id="warning" hidden></div>
+  <div class="banner" id="banner" hidden>
+    <div class="kicker" id="bannerTag">FIELD LOG</div>
+    <div id="bannerTitle"></div>
+    <div id="bannerDetail"></div>
+  </div>
+  <section class="panel pack" aria-label="Inventory">
+    <div class="panelTitle"><span class="kicker">Field pack</span><span class="quiet"><kbd>Q</kbd> Eat</span></div>
+    <div class="slots">
+      <div class="slot"><canvas data-icon="wood" width="48" height="48" aria-hidden="true"></canvas><small>Wood</small><b id="woodCount">0</b></div>
+      <div class="slot"><canvas data-icon="stone" width="48" height="48" aria-hidden="true"></canvas><small>Stone</small><b id="stoneCount">0</b></div>
+      <button class="slot" type="button" data-food="berries" title="Eat berries"><canvas data-icon="berries" width="48" height="48" aria-hidden="true"></canvas><small>Berries</small><b id="berriesCount">1</b></button>
+      <button class="slot" type="button" data-food="mushroom" title="Eat mushroom"><canvas data-icon="mushroom" width="48" height="48" aria-hidden="true"></canvas><small>Mushroom</small><b id="mushroomCount">0</b></button>
+      <button class="slot" type="button" data-food="meat" title="Eat meat"><canvas data-icon="meat" width="48" height="48" aria-hidden="true"></canvas><small>Meat</small><b id="meatCount">0</b></button>
+    </div>
+  </section>
+  <section class="panel build" aria-label="Building">
+    <button id="buildToggle" class="buildToggle" type="button" aria-pressed="false">
+      <canvas data-icon="hammer" width="48" height="48" aria-hidden="true"></canvas><strong>Build mode</strong><kbd>B</kbd>
+    </button>
+    <div class="recipes" id="recipes" hidden>
+      <button class="recipe" type="button" data-recipe="fire"><kbd>1</kbd><canvas data-icon="fire" width="48" height="48" aria-hidden="true"></canvas><span><b>Campfire</b><small>5 Wood + 3 Stone</small></span></button>
+      <button class="recipe" type="button" data-recipe="wall"><kbd>2</kbd><canvas data-icon="wall" width="48" height="48" aria-hidden="true"></canvas><span><b>Barricade</b><small>4 Wood</small></span></button>
+    </div>
+  </section>
+  <div class="help"><div id="toast" role="status" hidden></div><div id="context"></div></div>
+</div>
+<section id="startScreen" class="overlay start" aria-labelledby="title">
+  <div class="cover">
+    <div class="coverTop">THE EMBERFALL VALLEY &nbsp; / &nbsp; FIELD RECORD 01</div>
+    <h1 id="title">Emberfall <span>SURVIVAL</span></h1>
+    <p class="story">The valley burned. Rescue will look for smoke on the fourth dawn. Survive three nights and make sure they see your fire.</p>
+    <dl class="legend">
+      <dt><kbd>WASD</kbd> <kbd>ARROWS</kbd></dt><dd>Move</dd>
+      <dt><kbd>MOUSE</kbd> <kbd>CLICK</kbd></dt><dd>Aim, gather, feed beacon, swing axe or place</dd>
+      <dt><kbd>E</kbd> <kbd>Q</kbd></dt><dd>Gather nearest / eat (or click food)</dd>
+      <dt><kbd>B</kbd> <kbd>1</kbd> <kbd>2</kbd></dt><dd>Build mode / campfire / barricade</dd>
+      <dt><kbd>P</kbd> <kbd>ESC</kbd> <kbd>M</kbd></dt><dd>Pause / mute &nbsp; <kbd>R</kbd> Restart from a menu</dd>
+    </dl>
+    <button class="primary" id="startButton" type="button">Enter the valley <kbd>Enter</kbd></button>
+  </div>
+</section>
+<section id="pauseScreen" class="overlay" hidden aria-labelledby="pauseTitle">
+  <div class="dialog panel">
+    <div class="kicker">FIELD LOG</div>
+    <h2 id="pauseTitle">Watch suspended</h2>
+    <p>The valley waits.</p>
+    <div class="actions"><button id="resumeButton" class="primary" type="button">Resume <kbd>P / Esc</kbd></button><button class="secondary restart" type="button">Restart <kbd>R</kbd></button></div>
+  </div>
+</section>
+<section id="endScreen" class="overlay" hidden aria-labelledby="endTitle">
+  <div class="dialog panel">
+    <div class="kicker" id="endTag"></div>
+    <h2 id="endTitle"></h2>
+    <p id="endDetail"></p>
+    <div class="stats">
+      <div><b id="statDays"></b><span>Days survived</span></div>
+      <div><b id="statWood"></b><span>Wood gathered</span></div>
+      <div><b id="statWolves"></b><span>Wolves driven off</span></div>
+    </div>
+    <div class="actions"><button class="primary restart" type="button">Try another run <kbd>R</kbd></button></div>
+  </div>
+</section>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
